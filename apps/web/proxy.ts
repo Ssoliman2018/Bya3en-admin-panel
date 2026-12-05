@@ -7,6 +7,7 @@ import { createMiddlewareClient } from '@kit/supabase/middleware-client';
 import pathsConfig from '~/config/paths.config';
 
 const NEXT_ACTION_HEADER = 'next-action';
+const NO_ACCESS_PATH = '/no-access';
 
 export const config = {
   matcher: ['/((?!_next/static|_next/image|images|locales|assets|api/*).*)'],
@@ -107,6 +108,17 @@ function getPatterns() {
           return NextResponse.redirect(
             new URL(pathsConfig.auth.verifyMfa, origin).href,
           );
+        }
+
+        // Only active admin_team members linked to this account may enter.
+        // The database enforces the same rule on every table; this keeps
+        // everyone else from even loading the panel.
+        const { data: isAdmin, error } = await supabase.rpc(
+          'is_platform_admin' as never,
+        );
+
+        if (error || isAdmin !== true) {
+          return NextResponse.redirect(new URL(NO_ACCESS_PATH, origin).href);
         }
       },
     },
