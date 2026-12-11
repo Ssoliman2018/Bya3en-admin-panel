@@ -46,3 +46,12 @@ begin
     )
   on conflict do nothing;
 end $$;
+
+-- Link the demo admins above to the team as Super Admins. Without an active
+-- admin_team row an account has no admin access (see is_platform_admin).
+insert into public.admin_team (name, email, role_key, auth_user_id, is_active)
+select coalesce(u.raw_user_meta_data ->> 'name', u.email), u.email, 'super', u.id, true
+from auth.users u
+where u.id in ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', 'b1ffcd00-0d1c-4ef8-aa7e-7cc0ce491b22')
+on conflict (email) do update
+  set auth_user_id = excluded.auth_user_id, role_key = excluded.role_key, is_active = true;
