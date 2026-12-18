@@ -110,10 +110,13 @@ export function MerchantProductSheet({
               {fmt(Number(product.price_egp))} EGP
             </dd>
 
-            <dt className="text-muted-foreground font-medium">سعر البيّاع</dt>
+            <dt className="text-muted-foreground font-medium">خصم التاجر</dt>
             <dd className="font-semibold" data-numeric>
-              {product.seller_price_egp != null
-                ? `${fmt(Number(product.seller_price_egp))} EGP`
+              {product.discount_pct != null
+                ? `${Number(product.discount_pct)}% · التاجر ياخد ${fmt(
+                    Number(product.price_egp) *
+                      (1 - Number(product.discount_pct) / 100),
+                  )} EGP`
                 : '—'}
             </dd>
 
@@ -125,7 +128,7 @@ export function MerchantProductSheet({
             <dt className="text-muted-foreground font-medium">عمولة البيّاع</dt>
             <dd className="font-semibold" data-numeric>
               {product.commission_rate != null
-                ? `${Number(product.commission_rate)}% (من فرق السعر)`
+                ? `${Number(product.commission_rate)}% (من خصم التاجر)`
                 : '—'}
             </dd>
 
@@ -138,8 +141,9 @@ export function MerchantProductSheet({
           </dl>
 
           <div className="by-note">
-            سعر العميل وسعر البيّاع (والعمولة الناتجة) والمخزون بيتحكم فيهم التاجر
-            من لوحته. الإدارة بتراجع وتوقف المنتج لو مخالف.
+            السعر ونسبة الخصم والمخزون بيتحكم فيهم التاجر من لوحته، والخصم لازم
+            يكون جوه حدود القسم. عمولة البيّاع بتتحسب من الخصم وتقسيم القسم.
+            الإدارة بتراجع وتوقف المنتج لو مخالف.
           </div>
         </div>
 

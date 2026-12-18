@@ -45,6 +45,7 @@ import {
   updateCommissionProductRateAction,
 } from '../_lib/server/commissions.actions';
 import type { loadCommissionBundle } from '../_lib/server/commissions.loader';
+import { CategoryDiscounts } from './category-discounts';
 
 type Bundle = Awaited<ReturnType<typeof loadCommissionBundle>>;
 
@@ -185,6 +186,13 @@ export function CommissionsScreen({
                   <Input
                     className="num h-10 rounded-[10px]"
                     inputMode="numeric"
+                    // Follows platform settings: return window + extra days.
+                    disabled={key === 'hold_days'}
+                    title={
+                      key === 'hold_days'
+                        ? 'بتتحسب من إعدادات المنصة: مدة الإرجاع + أيام إضافية'
+                        : undefined
+                    }
                     value={value}
                     onChange={(e) =>
                       setRules((prev) => ({
@@ -284,6 +292,14 @@ export function CommissionsScreen({
             </p>
           </div>
         </div>
+      ) : null}
+
+      {tab === 'discounts' ? (
+        <CategoryDiscounts
+          categories={data.categoryDiscounts}
+          pending={pending}
+          run={run}
+        />
       ) : null}
 
       {tab === 'products' ? (

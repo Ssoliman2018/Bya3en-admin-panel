@@ -79,7 +79,9 @@
     "commissions": "Commission Engine",
     "subscriptions": "Subscriptions",
     "finance": "Finance",
-    "roles": "Roles & Permissions"
+    "roles": "Roles & Permissions",
+    "audit": "Audit log",
+    "platform": "Platform settings"
   },
   "roles": {
     "owner": {

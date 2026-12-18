@@ -5,7 +5,15 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-import { Ban, Boxes, PackageCheck, Search, Truck } from 'lucide-react';
+import {
+  Boxes,
+  HandCoins,
+  PackageCheck,
+  Search,
+  Truck,
+  Undo2,
+  Wallet,
+} from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -19,12 +27,17 @@ import pathsConfig from '~/config/paths.config';
 
 import { AdminPageHeader } from '../../_components/admin-page-header';
 import {
+  OPEN_RETURN_STATUSES,
   ORDER_STATUSES,
   ORDER_STATUS_AR,
   PAYMENT_AR,
+  PAYMENT_STATUS_AR,
+  PAYMENT_STATUS_TONE,
+  RETURN_STATUS_AR,
+  RETURN_STATUS_TONE,
   type OrderFilter,
 } from '../_lib/orders.constants';
-import type { OrderRow } from '../_lib/server/orders.loader';
+import type { OrderAccess, OrderRow } from '../_lib/server/orders.loader';
 import { OrderDetailDrawer } from './order-detail-drawer';
 import { OrderStatusPill } from './order-status-pill';
 
@@ -52,10 +65,12 @@ function merchantBadges(order: OrderRow) {
 
 const TABS: Array<{ id: OrderFilter; label: string; hot?: boolean }> = [
   { id: 'all', label: 'الكل' },
+  { id: 'payment', label: 'مستني تأكيد الدفع', hot: true },
+  { id: 'returns', label: 'مرتجعات شغّالة', hot: true },
+  { id: 'refunds', label: 'مستني رد فلوس', hot: true },
   ...ORDER_STATUSES.map((status) => ({
     id: status as OrderFilter,
     label: ORDER_STATUS_AR[status],
-    hot: status === 'new',
   })),
 ];
 
@@ -64,11 +79,13 @@ export function OrdersScreen({
   q = '',
   orders,
   counts,
+  access,
 }: {
   filter: OrderFilter;
   q?: string;
   orders: OrderRow[];
   counts: Record<OrderFilter, number>;
+  access: OrderAccess;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<OrderRow | null>(null);
@@ -86,7 +103,9 @@ export function OrdersScreen({
     if (filter !== 'all') params.set('status', filter);
     if (value.trim()) params.set('q', value.trim());
     const qs = params.toString();
-    router.push(qs ? `${pathsConfig.app.orders}?${qs}` : pathsConfig.app.orders);
+    router.push(
+      qs ? `${pathsConfig.app.orders}?${qs}` : pathsConfig.app.orders,
+    );
   };
 
   return (
@@ -102,6 +121,11 @@ export function OrdersScreen({
             icon: <Boxes className="size-3.5" />,
           },
           {
+            label: 'مستني تأكيد الدفع',
+            value: counts.payment,
+            icon: <Wallet className="size-3.5" />,
+          },
+          {
             label: 'جديدة',
             value: counts.new,
             icon: <PackageCheck className="size-3.5" />,
@@ -112,9 +136,14 @@ export function OrdersScreen({
             icon: <Truck className="size-3.5" />,
           },
           {
-            label: 'ملغي / مرتجع',
-            value: counts.cancelled + counts.returned + counts.refunded,
-            icon: <Ban className="size-3.5" />,
+            label: 'مرتجعات شغّالة',
+            value: counts.returns,
+            icon: <Undo2 className="size-3.5" />,
+          },
+          {
+            label: 'مستني رد فلوس',
+            value: counts.refunds,
+            icon: <HandCoins className="size-3.5" />,
           },
         ]}
       />
@@ -234,7 +263,16 @@ export function OrdersScreen({
                       {fmt(order.total_egp)}
                     </TableCell>
                     <TableCell className="text-[12.5px]">
-                      {PAYMENT_AR[order.payment_method] ?? order.payment_method}
+                      <div>
+                        {PAYMENT_AR[order.payment_method] ??
+                          order.payment_method}
+                      </div>
+                      <span
+                        className={`by-st ${PAYMENT_STATUS_TONE[order.payment_status] ?? 'violet'}`}
+                      >
+                        {PAYMENT_STATUS_AR[order.payment_status] ??
+                          order.payment_status}
+                      </span>
                     </TableCell>
                     <TableCell>
                       {order.affiliate_code ? (
@@ -247,6 +285,18 @@ export function OrdersScreen({
                     </TableCell>
                     <TableCell>
                       <OrderStatusPill status={order.status} />
+                      {(() => {
+                        const open = order.order_returns.find((r) =>
+                          OPEN_RETURN_STATUSES.includes(r.status),
+                        );
+                        return open ? (
+                          <span
+                            className={`by-st ${RETURN_STATUS_TONE[open.status]} mt-1 flex w-fit`}
+                          >
+                            مرتجع · {RETURN_STATUS_AR[open.status]}
+                          </span>
+                        ) : null;
+                      })()}
                     </TableCell>
                   </TableRow>
                 );
@@ -257,7 +307,9 @@ export function OrdersScreen({
       )}
 
       <OrderDetailDrawer
+        key={selected?.id ?? 'none'}
         order={selected}
+        access={access}
         open={Boolean(selected)}
         onOpenChange={(open) => {
           if (!open) setSelected(null);

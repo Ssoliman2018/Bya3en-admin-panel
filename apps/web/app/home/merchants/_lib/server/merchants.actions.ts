@@ -31,7 +31,11 @@ export const updateMerchantStatusAction = enhanceAction(
       .eq('id', data.merchantId);
 
     if (error) {
-      throw new Error(error.message);
+      throw new Error(
+        error.message.includes('signup_docs_not_approved')
+          ? 'وافقي على وش وضهر البطاقة الأول، وبعدين فعّلي التاجر'
+          : error.message,
+      );
     }
 
     revalidatePath(pathsConfig.app.merchants);
@@ -76,4 +80,35 @@ export const updateMerchantFeeAction = enhanceAction(
   {
     schema: UpdateMerchantFeeSchema,
   },
+);
+
+const DOC_ERRORS: Record<string, string> = {
+  not_allowed: 'مراجعة المستندات محتاجة صلاحية تعديل على التجار',
+  reason_required: 'اكتبي سبب الرفض عشان التاجر يعرف يصلّح إيه',
+  document_not_found: 'المستند ده مش موجود',
+};
+
+const ReviewDocumentSchema = z.object({
+  merchantId: z.string().uuid(),
+  documentId: z.string().uuid(),
+  approve: z.boolean(),
+  reason: z.string().trim().max(300).optional(),
+});
+
+export const reviewMerchantDocumentAction = enhanceAction(
+  async (data) => {
+    const client = getSupabaseServerClient();
+    const { error } = await client.rpc('review_merchant_document', {
+      p_document: data.documentId,
+      p_approve: data.approve,
+      p_reason: data.reason ?? '',
+    });
+    if (error) {
+      throw new Error(DOC_ERRORS[error.message] ?? error.message);
+    }
+    revalidatePath(pathsConfig.app.merchants);
+    revalidatePath(`/home/merchants/${data.merchantId}`);
+    return { success: true };
+  },
+  { schema: ReviewDocumentSchema },
 );

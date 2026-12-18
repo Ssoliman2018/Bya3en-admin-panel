@@ -1,23 +1,23 @@
 import { connection } from 'next/server';
 
-import {
-  BadgePercent,
-  LineChart,
-  Package,
-  TrendingUp,
-} from 'lucide-react';
+import { LineChart, Package, TrendingUp, Wallet } from 'lucide-react';
 import { PageBody } from '@kit/ui/page';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@kit/ui/table';
 
 import { AdminPageHeader } from '../_components/admin-page-header';
-import { loadFinanceBundle } from '../finance/_lib/server/finance.loader';
+import {
+  ChannelSplit,
+  MonthPicker,
+  PnlTable,
+} from '../finance/_components/pnl-views';
+import {
+  cairoToday,
+  monthEnd,
+  monthLabel,
+  monthStart,
+  value,
+} from '../finance/_lib/pnl';
+import { loadPnl } from '../finance/_lib/server/finance.loader';
+import pathsConfig from '~/config/paths.config';
 
 export const metadata = { title: 'أداء المشروع' };
 
@@ -27,106 +27,129 @@ function fmtK(n: number) {
   return Math.round(n).toLocaleString('en-EG');
 }
 
-export default async function PerformancePage() {
+function pct(part: number, whole: number) {
+  return whole ? `${((part / whole) * 100).toFixed(1)}%` : '—';
+}
+
+export default async function PerformancePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ m?: string }>;
+}) {
   await connection();
-  const finance = await loadFinanceBundle();
-  const latest = finance.latest;
+  const params = await searchParams;
+  const current = monthStart(cairoToday());
+  const months = Array.from({ length: 6 }, (_, i) =>
+    monthStart(current, i - 5),
+  );
+  const picked = `${params.m ?? ''}-01`;
+  const month = months.includes(picked) ? picked : current;
+  const points = await loadPnl(months[0]!, monthEnd(current));
+
+  if (!points) {
+    return (
+      <PageBody className="gap-4 pt-0">
+        <AdminPageHeader title="أداء المشروع" description="" />
+        <div className="by-note">مش مسموحلك تشوفي أرقام الأداء.</div>
+      </PageBody>
+    );
+  }
+
+  const v = (key: string, channel?: 'direct' | 'link') =>
+    value(points, key, month, channel);
+  const orders = v('orders');
+  const kpis: Array<[string, string, string]> = [
+    [
+      'متوسط قيمة الطلب',
+      orders ? fmtK(v('gmv') / orders) : '—',
+      'المبيعات المسلّمة ÷ عدد الطلبات',
+    ],
+    [
+      'طلبات البيّاعين',
+      pct(v('orders', 'link'), orders),
+      'من الطلبات اللي اتسلّمت',
+    ],
+    ['نسبة المرتجعات', pct(v('returns'), v('gmv')), 'من المبيعات المسلّمة'],
+    [
+      'هامش مجمل الربح',
+      pct(v('gross_profit'), v('net_revenue')),
+      'من صافي الإيراد',
+    ],
+    [
+      'هامش صافي الربح',
+      pct(v('net_profit'), v('net_revenue')),
+      'من صافي الإيراد',
+    ],
+    [
+      'العمولات من المبيعات',
+      pct(v('commission'), v('gmv', 'link')),
+      'من مبيعات طلبات البيّاعين',
+    ],
+  ];
 
   return (
     <PageBody className="gap-4 pt-0">
       <AdminPageHeader
         title="أداء المشروع"
-        description="GMV → إيراد المنصة → مجمل الربح → صافي تقديري · مصادر منفصلة"
-        searchPlaceholder="دور على شهر أو مؤشر..."
+        description="المبيعات ← الإيراد ← مجمل الربح ← صافي الربح · من الدفتر"
         stats={[
           {
-            label: 'GMV',
-            value: latest ? fmtK(latest.gmv) : '—',
+            label: 'مبيعات مسلّمة',
+            value: fmtK(v('gmv')),
             icon: <TrendingUp className="size-3.5" />,
-            hint: latest ? String(latest.label_ar) : undefined,
+            hint: monthLabel(month),
           },
           {
-            label: 'صافي إيرادات',
-            value: latest ? fmtK(latest.net_revenue) : '—',
+            label: 'صافي الإيراد',
+            value: fmtK(v('net_revenue')),
             icon: <LineChart className="size-3.5" />,
           },
           {
-            label: 'مبيعات بياعين',
-            value: latest ? fmtK(latest.own_sales) : '—',
-            icon: <Package className="size-3.5" />,
+            label: 'صافي الربح',
+            value: fmtK(v('net_profit')),
+            icon: <Wallet className="size-3.5" />,
           },
           {
-            label: 'رسوم السوق',
-            value: latest ? fmtK(latest.marketplace_fee) : '—',
-            icon: <BadgePercent className="size-3.5" />,
+            label: 'طلبات اتسلّمت',
+            value: orders,
+            icon: <Package className="size-3.5" />,
           },
         ]}
       />
 
-      <div className="by-note">
-        سلم الأرقام الأربعة منفصلين: GMV مش إيراد · صافي الإيرادات من (منتجات
-        بياعين + رسوم السوق + الاشتراكات) · بعد التكلفة والعمولات يطلع الصافي
-        التقديري.
-      </div>
+      <MonthPicker
+        months={months}
+        month={month}
+        href={(m) => `${pathsConfig.app.performance}?m=${m.slice(0, 7)}`}
+      />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {(
-          [
-            ['GMV', latest?.gmv, '#0B0F2E'],
-            ['صافي إيرادات المنصة', latest?.net_revenue, '#7A00FF'],
-            ['مجمل الربح', latest?.gross_profit, '#0A8FB8'],
-            ['صافي تقديري', latest?.net_profit, '#0A6B37'],
-          ] as const
-        ).map(([label, value, color]) => (
-          <div
-            key={label}
-            className="by-card"
-            style={{ borderTop: `3px solid ${color}` }}
-          >
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {kpis.map(([label, text, hint]) => (
+          <div key={label} className="by-card">
             <div className="text-muted-foreground text-xs font-semibold">
               {label}
             </div>
-            <div
-              className="mt-1 text-[22px] font-extrabold"
-              style={{ color }}
-              data-numeric
-            >
-              {value == null ? '—' : fmtK(value)}
+            <div className="mt-1 text-[22px] font-extrabold" data-numeric>
+              {text}
+            </div>
+            <div className="text-muted-foreground mt-1 text-[11.5px]">
+              {hint}
             </div>
           </div>
         ))}
       </div>
 
-      <div className="by-card">
-        <h2 className="text-[15px] font-bold">مقارنة شهرية</h2>
-        <div className="border-border mt-3 overflow-x-auto rounded-xl border">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-[#F8F7FC] hover:bg-[#F8F7FC]">
-                <TableHead className="text-right font-bold">الشهر</TableHead>
-                <TableHead className="text-right font-bold">GMV</TableHead>
-                <TableHead className="text-right font-bold">إيرادات</TableHead>
-                <TableHead className="text-right font-bold">مجمل</TableHead>
-                <TableHead className="text-right font-bold">صافي</TableHead>
-                <TableHead className="text-right font-bold">طلبات</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {finance.months.map((m) => (
-                <TableRow key={String(m.id)}>
-                  <TableCell className="font-semibold">
-                    {String(m.label_ar)}
-                  </TableCell>
-                  <TableCell data-numeric>{fmtK(m.gmv)}</TableCell>
-                  <TableCell data-numeric>{fmtK(m.net_revenue)}</TableCell>
-                  <TableCell data-numeric>{fmtK(m.gross_profit)}</TableCell>
-                  <TableCell data-numeric>{fmtK(m.net_profit)}</TableCell>
-                  <TableCell data-numeric>{m.orders_count}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <section className="by-card space-y-2">
+          <h2 className="text-[15px] font-bold">
+            مباشر ولا عن طريق بيّاع · {monthLabel(month)}
+          </h2>
+          <ChannelSplit points={points} month={month} />
+        </section>
+        <section className="by-card space-y-2">
+          <h2 className="text-[15px] font-bold">آخر 6 شهور</h2>
+          <PnlTable points={points} months={months} />
+        </section>
       </div>
     </PageBody>
   );

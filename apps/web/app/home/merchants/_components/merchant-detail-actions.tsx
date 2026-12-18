@@ -100,9 +100,7 @@ export function MerchantDetailActions({
               });
               toast.success('اتحفظت رسوم السوق والملاحظات');
             } catch (error) {
-              toast.error(
-                error instanceof Error ? error.message : 'فشل الحفظ',
-              );
+              toast.error(error instanceof Error ? error.message : 'فشل الحفظ');
             }
           });
         }}

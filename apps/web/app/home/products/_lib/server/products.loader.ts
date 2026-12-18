@@ -2,6 +2,8 @@ import 'server-only';
 
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
 
+import type { Database } from '@kit/supabase/database';
+
 export type ProductFilter =
   | 'all'
   | 'bayya3een'
@@ -26,7 +28,20 @@ export type CatalogProduct = {
   rejection_reason: string | null;
   category_id: string;
   created_at: string;
-  categories: { name_ar: string } | null;
+  weight_kg: number | null;
+  length_cm: number | null;
+  width_cm: number | null;
+  height_cm: number | null;
+  shipping_type: 'standard' | 'bulky' | null;
+  discount_pct: number | null;
+  categories: {
+    name_ar: string;
+    discount_min_pct?: number;
+    discount_max_pct?: number;
+    link_customer_pct?: number;
+    link_platform_pct?: number;
+    direct_customer_pct?: number;
+  } | null;
   merchants: { id: string; store_name: string; status: string } | null;
 };
 
@@ -45,8 +60,29 @@ function normalizeProduct(row: Record<string, unknown>): CatalogProduct {
   };
 }
 
+// Cost and the merchant's price are not readable through the products table (customers would see them);
+// the admin gets them from admin_product_costs.
+async function withCosts(
+  client: ReturnType<typeof getSupabaseServerClient<Database>>,
+  rows: Array<Record<string, unknown>>,
+) {
+  if (rows.length === 0) return rows;
+  const { data, error } = await client.rpc('admin_product_costs', {
+    p_ids: rows.map((r) => String(r.id)),
+  });
+  if (error) {
+    throw error;
+  }
+  const costs = new Map((data ?? []).map((c) => [c.id, c]));
+  return rows.map((r) => ({
+    ...r,
+    cost_egp: costs.get(String(r.id))?.cost_egp ?? null,
+    seller_price_egp: costs.get(String(r.id))?.seller_price_egp ?? null,
+  }));
+}
+
 const PRODUCT_SELECT =
-  'id, name_ar, brand, description_ar, price_egp, seller_price_egp, compare_at_price_egp, cost_egp, stock, status, owner_type, is_hidden, commission_rate, rejection_reason, category_id, created_at, categories(name_ar), merchants(id, store_name, status)';
+  'id, name_ar, brand, description_ar, price_egp, compare_at_price_egp, stock, status, owner_type, is_hidden, commission_rate, rejection_reason, category_id, created_at, weight_kg, length_cm, width_cm, height_cm, shipping_type, discount_pct, categories(name_ar, discount_min_pct, discount_max_pct, link_customer_pct, link_platform_pct, direct_customer_pct), merchants(id, store_name, status)';
 
 export async function loadProducts(
   filter: ProductFilter = 'all',
@@ -56,6 +92,7 @@ export async function loadProducts(
 
   let query = client
     .from('products')
+    // Shipping columns are newer than the generated types, so the select is untyped.
     .select(PRODUCT_SELECT)
     .order('created_at', { ascending: false });
 
@@ -86,9 +123,12 @@ export async function loadProducts(
     throw error;
   }
 
-  return (data ?? []).map((row) =>
-    normalizeProduct(row as Record<string, unknown>),
+  const rows = await withCosts(
+    client,
+    (data ?? []) as unknown as Array<Record<string, unknown>>,
   );
+
+  return rows.map((row) => normalizeProduct(row));
 }
 
 export async function loadProductCounts() {
@@ -138,7 +178,7 @@ export async function loadProduct(productId: string) {
   const { data, error } = await client
     .from('products')
     .select(
-      'id, slug, name_ar, name_en, brand, description_ar, category_id, owner_type, merchant_account_id, merchant_id, status, price_egp, seller_price_egp, compare_at_price_egp, cost_egp, stock, commission_rate, is_hidden, rejection_reason, tags, created_at, updated_at, categories(name_ar), merchants(id, store_name, status)',
+      'id, slug, name_ar, name_en, brand, description_ar, category_id, owner_type, merchant_account_id, merchant_id, status, price_egp, compare_at_price_egp, stock, commission_rate, is_hidden, rejection_reason, tags, created_at, updated_at, weight_kg, length_cm, width_cm, height_cm, shipping_type, discount_pct, categories(name_ar, discount_min_pct, discount_max_pct, link_customer_pct, link_platform_pct, direct_customer_pct), merchants(id, store_name, status)',
     )
     .eq('id', productId)
     .maybeSingle();
@@ -151,5 +191,9 @@ export async function loadProduct(productId: string) {
     return null;
   }
 
-  return normalizeProduct(data as Record<string, unknown>);
+  const [row] = await withCosts(client, [
+    data as unknown as Record<string, unknown>,
+  ]);
+
+  return normalizeProduct(row!);
 }

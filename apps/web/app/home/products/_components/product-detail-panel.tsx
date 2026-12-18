@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 
 import { Button } from '@kit/ui/button';
@@ -9,12 +10,20 @@ import { NativeSelect, NativeSelectOption } from '@kit/ui/native-select';
 import { Textarea } from '@kit/ui/textarea';
 import { toast } from '@kit/ui/sonner';
 
+import { MISSING_SHIPPING_MESSAGE } from '../_lib/schema/create-product.schema';
 import {
   updateBayya3eenProductAction,
+  updateProductShippingAction,
   updateProductStatusAction,
 } from '../_lib/server/products.actions';
 
 import type { CatalogProduct } from '../_lib/server/products.loader';
+import { DiscountCard, discountInRange } from './discount-card';
+import {
+  hasShippingData,
+  readShippingFields,
+  ShippingFields,
+} from './shipping-fields';
 
 type Category = { id: string; name_ar: string };
 
@@ -43,8 +52,12 @@ export function ProductDetailPanel({
   product: Product;
   categories: Category[];
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const isBayya3een = product.owner_type === 'bayya3een';
+  const shippingReady = hasShippingData(product);
+  // Merchant products need a discount inside the category limits to go live.
+  const discountReady = isBayya3een || discountInRange(product) === true;
   const margin =
     isBayya3een && product.cost_egp != null && Number(product.price_egp) > 0
       ? Math.round(
@@ -70,6 +83,7 @@ export function ProductDetailPanel({
               : undefined,
         });
         toast.success('اتحدثت حالة المنتج');
+        router.refresh();
       } catch (error) {
         toast.error(
           error instanceof Error ? error.message : 'فشل تحديث الحالة',
@@ -109,6 +123,15 @@ export function ProductDetailPanel({
             onSubmit={(event) => {
               event.preventDefault();
               const formData = new FormData(event.currentTarget);
+              const shipping = readShippingFields(formData);
+
+              if (
+                formData.get('status') === 'live' &&
+                Object.values(shipping).includes(undefined)
+              ) {
+                toast.error(MISSING_SHIPPING_MESSAGE);
+                return;
+              }
 
               startTransition(async () => {
                 try {
@@ -135,14 +158,11 @@ export function ProductDetailPanel({
                       : undefined,
                     descriptionAr:
                       String(formData.get('descriptionAr') ?? '') || undefined,
-                    status: formData.get('status') as
-                      | 'draft'
-                      | 'live'
-                      | 'under_review'
-                      | 'rejected'
-                      | 'hidden',
+                    ...shipping,
+                    status: formData.get('status') as 'draft' | 'live' | 'hidden',
                   });
                   toast.success('اتحفظ المنتج');
+                  router.refresh();
                 } catch (error) {
                   toast.error(
                     error instanceof Error ? error.message : 'فشل الحفظ',
@@ -272,6 +292,8 @@ export function ProductDetailPanel({
               </div>
             </div>
 
+            <ShippingFields product={product} required={false} />
+
             <div className="grid gap-2">
               <Label htmlFor="status">الحالة</Label>
               <NativeSelect
@@ -343,6 +365,44 @@ export function ProductDetailPanel({
             </div>
           </dl>
         )}
+
+        {!isBayya3een ? <DiscountCard product={product} /> : null}
+
+        {!isBayya3een ? (
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const shipping = readShippingFields(
+                new FormData(event.currentTarget),
+              );
+
+              startTransition(async () => {
+                try {
+                  await updateProductShippingAction({
+                    productId: product.id,
+                    weightKg: shipping.weightKg ?? 0,
+                    lengthCm: shipping.lengthCm ?? 0,
+                    widthCm: shipping.widthCm ?? 0,
+                    heightCm: shipping.heightCm ?? 0,
+                    shippingType: shipping.shippingType ?? 'standard',
+                  });
+                  toast.success('اتحفظت بيانات الشحن');
+                  router.refresh();
+                } catch (error) {
+                  toast.error(
+                    error instanceof Error ? error.message : 'فشل الحفظ',
+                  );
+                }
+              });
+            }}
+          >
+            <ShippingFields product={product} required />
+            <Button type="submit" variant="outline" disabled={pending}>
+              {pending ? 'جاري الحفظ...' : 'حفظ بيانات الشحن'}
+            </Button>
+          </form>
+        ) : null}
       </div>
 
       <div className="by-card space-y-3">
@@ -352,11 +412,21 @@ export function ProductDetailPanel({
             ? 'منتجات بياعين بتتحكم في السعر والتكلفة من النموذج على الشمال.'
             : 'منتجات التجار: راجعي المحتوى وبعدين انشري أو ارفضي.'}
         </p>
+        {product.status !== 'live' && !shippingReady ? (
+          <div className="by-note">
+            {MISSING_SHIPPING_MESSAGE}. كمّليهم في النموذج وبعدين انشري.
+          </div>
+        ) : null}
+        {product.status !== 'live' && !discountReady ? (
+          <div className="by-note">
+            نسبة خصم التاجر برّه حدود القسم أو مش متحددة. عدّليها وبعدين انشري.
+          </div>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           {product.status !== 'live' ? (
             <Button
               size="sm"
-              disabled={pending}
+              disabled={pending || !shippingReady || !discountReady}
               onClick={() => setStatus('live', false)}
             >
               نشر

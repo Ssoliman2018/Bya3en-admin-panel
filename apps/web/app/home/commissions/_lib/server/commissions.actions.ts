@@ -3,18 +3,19 @@
 import { revalidatePath } from 'next/cache';
 
 import { enhanceAction } from '@kit/next/actions';
+import type { Database } from '@kit/supabase/database';
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
 import { z } from 'zod';
 
 import pathsConfig from '~/config/paths.config';
 
 async function logChange(
-  client: ReturnType<typeof getSupabaseServerClient>,
+  client: ReturnType<typeof getSupabaseServerClient<Database>>,
   what: string,
 ) {
+  // `who` defaults to the signed-in admin's name (public.audit_actor_name).
   await client.from('commission_change_log' as never).insert({
     what,
-    who: 'الإدارة',
   } as never);
 }
 
@@ -32,7 +33,7 @@ export const saveCommissionRulesAction = enhanceAction(
       .upsert({
         id: 'default',
         default_rate: data.defaultRate,
-        hold_days: data.holdDays,
+        // hold_days follows platform settings (return window + extra days).
         attr_days: data.attrDays,
         min_withdraw_egp: data.minWithdrawEgp,
         updated_at: new Date().toISOString(),
@@ -231,6 +232,66 @@ export const createCampaignAction = enhanceAction(
       extraRatePct: z.coerce.number().min(0).max(50),
       startsInDays: z.coerce.number().int().min(0).max(60),
       durationDays: z.coerce.number().int().min(1).max(90),
+    }),
+  },
+);
+
+const CATEGORY_DISCOUNT_ERRORS: Record<string, string> = {
+  categories_discount_range:
+    'أقل خصم لازم يكون أكبر من صفر ومش أكبر من أعلى خصم، وأعلى خصم لحد 90%',
+  categories_shares_non_negative: 'النسب ما ينفعش تبقى بالسالب',
+  categories_link_shares_fit:
+    'نصيب العميل وبياعين في اللينك لازم ما يزيدوش عن أقل خصم، عشان البيّاع ياخد حاجة',
+  categories_direct_fits: 'خصم الشراء المباشر لازم ما يزيدش عن أقل خصم',
+  categories_direct_below_link:
+    'خصم الشراء المباشر لازم يبقى أقل من نصيب العميل في اللينك، وإلا العميل مش هيستخدم اللينك',
+};
+
+export const updateCategoryDiscountAction = enhanceAction(
+  async (data) => {
+    const client = getSupabaseServerClient();
+
+    const { data: before } = await client
+      .from('categories')
+      .select('name_ar')
+      .eq('id', data.categoryId)
+      .maybeSingle();
+
+    const { error } = await client
+      .from('categories')
+      .update({
+        discount_min_pct: data.minPct,
+        discount_max_pct: data.maxPct,
+        link_customer_pct: data.linkCustomerPct,
+        link_platform_pct: data.linkPlatformPct,
+        direct_customer_pct: data.directCustomerPct,
+        updated_at: new Date().toISOString(),
+      } as never)
+      .eq('id', data.categoryId);
+
+    if (error) {
+      const rule = Object.keys(CATEGORY_DISCOUNT_ERRORS).find((key) =>
+        error.message.includes(key),
+      );
+      throw new Error(rule ? CATEGORY_DISCOUNT_ERRORS[rule] : error.message);
+    }
+
+    // Inserted directly: logChange's client type does not match this client.
+    await client.from('commission_change_log' as never).insert({
+      what: `حدود خصم "${before?.name_ar ?? data.categoryId}": ${data.minPct}%–${data.maxPct}% · لينك: العميل ${data.linkCustomerPct}% وبياعين ${data.linkPlatformPct}% · مباشر: العميل ${data.directCustomerPct}%`,
+    } as never);
+    revalidatePath(pathsConfig.app.products);
+    revalidate();
+    return { success: true };
+  },
+  {
+    schema: z.object({
+      categoryId: z.string().min(1),
+      minPct: z.coerce.number().positive().max(90),
+      maxPct: z.coerce.number().positive().max(90),
+      linkCustomerPct: z.coerce.number().min(0).max(90),
+      linkPlatformPct: z.coerce.number().min(0).max(90),
+      directCustomerPct: z.coerce.number().min(0).max(90),
     }),
   },
 );

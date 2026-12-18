@@ -5,8 +5,11 @@ import { PageBody } from '@kit/ui/page';
 import { AffiliatesScreen } from './_components/affiliates-screen';
 import type { AffiliateFilter } from './_lib/affiliates.constants';
 import {
-  loadAffiliateCounts,
+  countAffiliates,
+  filterAffiliates,
   loadAffiliates,
+  loadHeldOrders,
+  loadWithdrawalPermissions,
   loadWithdrawals,
 } from './_lib/server/affiliates.loader';
 
@@ -16,6 +19,7 @@ const FILTERS: AffiliateFilter[] = [
   'all',
   'pending',
   'flagged',
+  'review',
   'suspended',
   'wd',
 ];
@@ -31,18 +35,22 @@ export default async function AffiliatesPage({
     FILTERS.includes(params.tab as AffiliateFilter) ? params.tab : 'all'
   ) as AffiliateFilter;
 
-  const [counts, affiliates, withdrawals] = await Promise.all([
-    loadAffiliateCounts(),
-    filter === 'wd' ? Promise.resolve([]) : loadAffiliates(filter),
+  const [affiliates, withdrawals, held, permissions] = await Promise.all([
+    loadAffiliates(),
     loadWithdrawals(),
+    loadHeldOrders(),
+    loadWithdrawalPermissions(),
   ]);
+  const counts = countAffiliates(affiliates, withdrawals, held);
 
   return (
     <PageBody className="gap-0 pt-0">
       <AffiliatesScreen
         filter={filter}
-        affiliates={affiliates}
+        affiliates={filterAffiliates(affiliates, filter)}
         withdrawals={withdrawals}
+        held={held}
+        permissions={permissions}
         counts={counts}
       />
     </PageBody>

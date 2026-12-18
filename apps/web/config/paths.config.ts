@@ -26,6 +26,8 @@ const PathsSchema = z.object({
     subscriptions: z.string().min(1),
     finance: z.string().min(1),
     roles: z.string().min(1),
+    audit: z.string().min(1),
+    platform: z.string().min(1),
   }),
 });
 
@@ -55,6 +57,8 @@ const pathsConfig = PathsSchema.parse({
     subscriptions: '/home/subscriptions',
     finance: '/home/finance',
     roles: '/home/roles',
+    audit: '/home/audit',
+    platform: '/home/platform',
   },
 } satisfies z.infer<typeof PathsSchema>);
 

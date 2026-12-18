@@ -1,5 +1,6 @@
 import 'server-only';
 
+import type { Tables } from '@kit/supabase/database';
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
 
 function daysLeft(endsAt: string) {
@@ -40,7 +41,7 @@ export async function loadSubscriptionsBundle() {
 
   const packages = (pkgRes.data as unknown as Array<Record<string, unknown>>) ?? [];
   const subscriptions = (
-    (subRes.data as unknown as Array<Record<string, unknown>>) ?? []
+    (subRes.data as unknown as Array<Tables<'subscriptions'>>) ?? []
   ).map((s) => ({
     ...s,
     price_egp: Number(s.price_egp),
@@ -49,7 +50,7 @@ export async function loadSubscriptionsBundle() {
   }));
 
   const payments = (
-    (payRes.data as unknown as Array<Record<string, unknown>>) ?? []
+    (payRes.data as unknown as Array<Tables<'subscription_payments'>>) ?? []
   ).map((p) => ({ ...p, amount_egp: Number(p.amount_egp) }));
 
   const promos = (promoRes.data as unknown as Array<Record<string, unknown>>) ?? [];

@@ -5,6 +5,7 @@ import { PageBody } from '@kit/ui/page';
 import { OrdersScreen } from './_components/orders-screen';
 import { ORDER_STATUSES, type OrderFilter } from './_lib/orders.constants';
 import {
+  loadOrderAccess,
   loadOrderCounts,
   loadOrders,
 } from './_lib/server/orders.loader';
@@ -22,14 +23,18 @@ export default async function OrdersPage({
   const q = params.q?.trim() ?? '';
   const filter = (
     statusParam === 'all' ||
+    statusParam === 'payment' ||
+    statusParam === 'returns' ||
+    statusParam === 'refunds' ||
     ORDER_STATUSES.includes(statusParam as (typeof ORDER_STATUSES)[number])
       ? statusParam
       : 'all'
   ) as OrderFilter;
 
-  const [orders, counts] = await Promise.all([
+  const [orders, counts, access] = await Promise.all([
     loadOrders(filter),
     loadOrderCounts(),
+    loadOrderAccess(),
   ]);
 
   const query = q.toLowerCase();
@@ -40,6 +45,10 @@ export default async function OrdersPage({
           order.customer_name,
           order.governorate,
           order.affiliate_code,
+          order.payment_reference,
+          order.tracking_number,
+          order.refund_reference,
+          ...order.order_returns.flatMap((r) => [r.code, r.refund_reference]),
         ]
           .filter(Boolean)
           .join(' ')
@@ -55,6 +64,7 @@ export default async function OrdersPage({
         q={q}
         orders={visibleOrders}
         counts={counts}
+        access={access}
       />
     </PageBody>
   );
