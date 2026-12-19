@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 
 import { enhanceAction } from '@kit/next/actions';
+import type { Database } from '@kit/supabase/database';
 import { getSupabaseServerClient } from '@kit/supabase/server-client';
 import { z } from 'zod';
 
@@ -10,8 +11,41 @@ import pathsConfig from '~/config/paths.config';
 
 import {
   CreateBayya3eenProductSchema,
+  DISCOUNT_OUT_OF_RANGE_MESSAGE,
+  MISSING_SHIPPING_MESSAGE,
   UpdateBayya3eenProductSchema,
+  UpdateProductDiscountSchema,
+  UpdateProductShippingSchema,
 } from '../schema/create-product.schema';
+
+/** Turns database rule errors into messages the team can act on. */
+function toActionError(error: { message: string }) {
+  if (error.message.includes('missing_shipping_data')) {
+    return new Error(MISSING_SHIPPING_MESSAGE);
+  }
+
+  if (error.message.includes('discount_out_of_range')) {
+    return new Error(DISCOUNT_OUT_OF_RANGE_MESSAGE);
+  }
+
+  return new Error(error.message);
+}
+
+function shippingColumns(data: {
+  weightKg?: number;
+  lengthCm?: number;
+  widthCm?: number;
+  heightCm?: number;
+  shippingType?: 'standard' | 'bulky';
+}) {
+  return {
+    weight_kg: data.weightKg ?? null,
+    length_cm: data.lengthCm ?? null,
+    width_cm: data.widthCm ?? null,
+    height_cm: data.heightCm ?? null,
+    shipping_type: data.shippingType ?? null,
+  };
+}
 
 function slugifyArabic(input: string) {
   return input
@@ -23,7 +57,7 @@ function slugifyArabic(input: string) {
 }
 
 async function resolveAuthUserId(
-  client: ReturnType<typeof getSupabaseServerClient>,
+  client: ReturnType<typeof getSupabaseServerClient<Database>>,
 ) {
   const { data, error } = await client.auth.getUser();
 
@@ -60,12 +94,13 @@ export const createBayya3eenProductAction = enhanceAction(
         created_by: authUserId,
         updated_by: authUserId,
         is_hidden: false,
-      })
+        ...shippingColumns(data),
+      } as never)
       .select('id')
       .single();
 
     if (error) {
-      throw new Error(error.message);
+      throw toActionError(error);
     }
 
     revalidatePath(pathsConfig.app.products);
@@ -103,7 +138,7 @@ export const updateProductStatusAction = enhanceAction(
       .eq('id', data.productId);
 
     if (error) {
-      throw new Error(error.message);
+      throw toActionError(error);
     }
 
     revalidatePath(pathsConfig.app.products);
@@ -156,11 +191,12 @@ export const updateBayya3eenProductAction = enhanceAction(
         is_hidden: data.status === 'hidden',
         updated_by: authUserId,
         updated_at: new Date().toISOString(),
-      })
+        ...shippingColumns(data),
+      } as never)
       .eq('id', data.productId);
 
     if (error) {
-      throw new Error(error.message);
+      throw toActionError(error);
     }
 
     revalidatePath(pathsConfig.app.products);
@@ -171,6 +207,66 @@ export const updateBayya3eenProductAction = enhanceAction(
   },
   {
     schema: UpdateBayya3eenProductSchema,
+  },
+);
+
+export const updateProductShippingAction = enhanceAction(
+  async (data) => {
+    const client = getSupabaseServerClient();
+    const { data: auth } = await client.auth.getUser();
+    const authUserId = auth.user?.id ?? null;
+
+    const { error } = await client
+      .from('products')
+      .update({
+        ...shippingColumns(data),
+        updated_by: authUserId,
+        updated_at: new Date().toISOString(),
+      } as never)
+      .eq('id', data.productId);
+
+    if (error) {
+      throw toActionError(error);
+    }
+
+    revalidatePath(pathsConfig.app.products);
+    revalidatePath(`/home/products/${data.productId}`);
+
+    return { success: true };
+  },
+  {
+    schema: UpdateProductShippingSchema,
+  },
+);
+
+export const updateProductDiscountAction = enhanceAction(
+  async (data) => {
+    const client = getSupabaseServerClient();
+    const { data: auth } = await client.auth.getUser();
+
+    // The database turns the discount into the merchant payout and the
+    // affiliate commission, and refuses it on a live product outside the limits.
+    const { error } = await client
+      .from('products')
+      .update({
+        discount_pct: data.discountPct,
+        updated_by: auth.user?.id ?? null,
+        updated_at: new Date().toISOString(),
+      } as never)
+      .eq('id', data.productId)
+      .eq('owner_type', 'merchant');
+
+    if (error) {
+      throw toActionError(error);
+    }
+
+    revalidatePath(pathsConfig.app.products);
+    revalidatePath(`/home/products/${data.productId}`);
+
+    return { success: true };
+  },
+  {
+    schema: UpdateProductDiscountSchema,
   },
 );
 
@@ -205,7 +301,7 @@ export const deleteProductAction = enhanceAction(
       .eq('id', data.productId);
 
     if (error) {
-      throw new Error(error.message);
+      throw toActionError(error);
     }
 
     revalidatePath(pathsConfig.app.products);

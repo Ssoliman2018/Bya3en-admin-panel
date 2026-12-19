@@ -9,8 +9,14 @@ import { PageBody } from '@kit/ui/page';
 import pathsConfig from '~/config/paths.config';
 
 import { AdminPageHeader } from '../../_components/admin-page-header';
+import { getSupabaseServerClient } from '@kit/supabase/server-client';
+
 import { MerchantDetailActions } from '../_components/merchant-detail-actions';
-import { loadMerchant } from '../_lib/server/merchants.loader';
+import { MerchantDocuments } from '../_components/merchant-documents';
+import {
+  loadMerchant,
+  loadMerchantDocuments,
+} from '../_lib/server/merchants.loader';
 
 export const metadata = { title: 'تفاصيل التاجر' };
 
@@ -40,6 +46,25 @@ export default async function MerchantDetailPage({
   if (!merchant) {
     notFound();
   }
+
+  const client = getSupabaseServerClient();
+  const [docs, canEdit, overdue] = await Promise.all([
+    loadMerchantDocuments(merchant.id, merchant.business_kind),
+    client
+      .rpc('merchant_docs_admin', { p_level: 'edit' })
+      .then((r) => r.data === true),
+    client
+      .rpc('merchant_docs_overdue', { p_merchant: merchant.id })
+      .then((r) => r.data === true),
+  ]);
+  const payout =
+    merchant.payout_method === 'wallet'
+      ? 'محفظة موبايل'
+      : merchant.payout_method === 'ip'
+        ? 'إنستاباي'
+        : merchant.payout_method === 'bank'
+          ? 'حساب بنكي'
+          : null;
 
   return (
     <PageBody className="gap-6 pt-0">
@@ -86,7 +111,9 @@ export default async function MerchantDetailPage({
         <div className="by-card space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-[15px] font-bold">بيانات المتجر</h2>
-            <span className={`by-st ${statusTone[merchant.status] ?? 'violet'}`}>
+            <span
+              className={`by-st ${statusTone[merchant.status] ?? 'violet'}`}
+            >
               {statusLabel[merchant.status] ?? merchant.status}
             </span>
           </div>
@@ -158,6 +185,25 @@ export default async function MerchantDetailPage({
             </div>
           </dl>
 
+          {payout ? (
+            <div className="rounded-xl border border-[#E2E0EE] px-3 py-2 text-sm">
+              <span className="text-muted-foreground text-xs font-semibold">
+                استلام التسويات على {payout}:{' '}
+              </span>
+              <span className="font-semibold" data-numeric dir="ltr">
+                {merchant.payout_account ?? merchant.payout_account_masked}
+              </span>
+            </div>
+          ) : null}
+
+          {merchant.free_trial_no ? (
+            <div className="rounded-xl border border-[#9AD9B4] bg-[#E2F6EA] px-3 py-2 text-sm text-[#0A6B37]">
+              <span className="font-semibold">عرض الإطلاق:</span> تاجر رقم{' '}
+              <span data-numeric>{merchant.free_trial_no}</span>، اشتراكه ببلاش
+              لحد <span data-numeric>{merchant.free_trial_ends}</span>
+            </div>
+          ) : null}
+
           {merchant.rejection_reason ? (
             <div className="rounded-xl border border-[#F3A9A3] bg-[#FDE7E5] px-3 py-2 text-sm font-medium text-[#B3261E]">
               سبب الرفض: {merchant.rejection_reason}
@@ -165,12 +211,21 @@ export default async function MerchantDetailPage({
           ) : null}
         </div>
 
-        <MerchantDetailActions
-          merchantId={merchant.id}
-          status={merchant.status}
-          marketplaceFeePct={Number(merchant.marketplace_fee_pct)}
-          notes={merchant.notes ?? ''}
-        />
+        <div className="space-y-4">
+          <MerchantDocuments
+            merchantId={merchant.id}
+            docs={merchant.docs_due_at || docs.some((d) => d.id) ? docs : []}
+            dueAt={merchant.docs_due_at}
+            overdue={overdue}
+            canEdit={canEdit}
+          />
+          <MerchantDetailActions
+            merchantId={merchant.id}
+            status={merchant.status}
+            marketplaceFeePct={Number(merchant.marketplace_fee_pct)}
+            notes={merchant.notes ?? ''}
+          />
+        </div>
       </div>
     </PageBody>
   );

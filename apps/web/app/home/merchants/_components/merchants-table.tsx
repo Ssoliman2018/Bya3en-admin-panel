@@ -106,8 +106,9 @@ export function MerchantsTable({ merchants }: { merchants: MerchantRow[] }) {
               </TableCell>
               <TableCell>{merchant.categories?.name_ar ?? '—'}</TableCell>
               <TableCell>
-                {[merchant.city, merchant.governorate].filter(Boolean).join('، ') ||
-                  '—'}
+                {[merchant.city, merchant.governorate]
+                  .filter(Boolean)
+                  .join('، ') || '—'}
               </TableCell>
               <TableCell>{Number(merchant.marketplace_fee_pct)}%</TableCell>
               <TableCell>

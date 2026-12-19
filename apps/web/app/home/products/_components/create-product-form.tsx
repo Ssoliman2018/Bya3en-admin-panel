@@ -12,7 +12,9 @@ import { toast } from '@kit/ui/sonner';
 
 import pathsConfig from '~/config/paths.config';
 
+import { MISSING_SHIPPING_MESSAGE } from '../_lib/schema/create-product.schema';
 import { createBayya3eenProductAction } from '../_lib/server/products.actions';
+import { readShippingFields, ShippingFields } from './shipping-fields';
 
 type Category = {
   id: string;
@@ -29,6 +31,13 @@ export function CreateProductForm({ categories }: { categories: Category[] }) {
       onSubmit={(event) => {
         event.preventDefault();
         const formData = new FormData(event.currentTarget);
+        const status = (formData.get('status') as 'draft' | 'live') ?? 'live';
+        const shipping = readShippingFields(formData);
+
+        if (status === 'live' && Object.values(shipping).includes(undefined)) {
+          toast.error(MISSING_SHIPPING_MESSAGE);
+          return;
+        }
 
         startTransition(async () => {
           try {
@@ -54,7 +63,8 @@ export function CreateProductForm({ categories }: { categories: Category[] }) {
                 : undefined,
               descriptionAr:
                 String(formData.get('descriptionAr') ?? '') || undefined,
-              status: (formData.get('status') as 'draft' | 'live') ?? 'live',
+              ...shipping,
+              status,
             });
 
             toast.success('اتحفظ المنتج');
@@ -170,6 +180,8 @@ export function CreateProductForm({ categories }: { categories: Category[] }) {
           </NativeSelect>
         </div>
       </div>
+
+      <ShippingFields required={false} />
 
       <div className="grid gap-2">
         <Label htmlFor="descriptionAr">الوصف</Label>

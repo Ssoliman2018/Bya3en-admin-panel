@@ -8,6 +8,8 @@ import {
   LineChart,
   Link2,
   Package,
+  ScrollText,
+  SlidersHorizontal,
   Store,
   User,
   Users,
@@ -105,6 +107,16 @@ const routes = [
         label: 'common.routes.roles',
         path: pathsConfig.app.roles,
         Icon: <KeyRound className={iconClasses} />,
+      },
+      {
+        label: 'common.routes.platform',
+        path: pathsConfig.app.platform,
+        Icon: <SlidersHorizontal className={iconClasses} />,
+      },
+      {
+        label: 'common.routes.audit',
+        path: pathsConfig.app.audit,
+        Icon: <ScrollText className={iconClasses} />,
       },
       {
         label: 'common.routes.profile',

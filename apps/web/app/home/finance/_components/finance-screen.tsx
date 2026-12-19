@@ -1,55 +1,52 @@
 'use client';
 
-import { useTransition } from 'react';
-
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 
-import {
-  BadgePercent,
-  Landmark,
-  Scale,
-  Store,
-  Wallet,
-} from 'lucide-react';
-import { Button } from '@kit/ui/button';
-import { toast } from '@kit/ui/sonner';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@kit/ui/table';
+import { Landmark, Printer, Scale, Store, Wallet } from 'lucide-react';
 
 import pathsConfig from '~/config/paths.config';
 
 import { AdminPageHeader } from '../../_components/admin-page-header';
+import type {
+  ExpenseRow,
+  loadFinanceBundle,
+  MonthCloseData,
+  ReconData,
+} from '../_lib/server/finance.loader';
+import { EXPORTS } from '../_lib/finance.constants';
+import { monthLabel, type PnlPoint, value } from '../_lib/pnl';
+import { CloseTab } from './close-tab';
+import { ExpensesTab } from './expenses-tab';
 import {
-  matchReconAction,
-  paySettlementAction,
-} from '../_lib/server/finance.actions';
-import type { loadFinanceBundle } from '../_lib/server/finance.loader';
+  ChannelSplit,
+  MonthPicker,
+  PnlCards,
+  PnlStatement,
+  PnlTable,
+} from './pnl-views';
+import { ReconTab } from './recon-tab';
+import { LedgerTab } from './ledger-tab';
+import { SettleTab } from './settle-tab';
 
 type Bundle = Awaited<ReturnType<typeof loadFinanceBundle>>;
-type Tab = 'overview' | 'settle' | 'recon' | 'tx' | 'profit';
+type Tab =
+  | 'overview'
+  | 'settle'
+  | 'recon'
+  | 'tx'
+  | 'expenses'
+  | 'profit'
+  | 'close';
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'overview', label: 'نظرة مالية' },
   { id: 'settle', label: 'تسويات التجار' },
   { id: 'recon', label: 'المطابقة' },
-  { id: 'tx', label: 'سجل المعاملات' },
+  { id: 'tx', label: 'دفتر الفلوس' },
+  { id: 'expenses', label: 'المصاريف' },
   { id: 'profit', label: 'الربحية' },
+  { id: 'close', label: 'قفل الشهور' },
 ];
-
-const TX_AR: Record<string, string> = {
-  customer_payment: 'دفع عميل',
-  marketplace_fee: 'رسوم السوق',
-  merchant_payable: 'مستحق للتاجر',
-  affiliate_commission: 'عمولة بيّاع',
-  refund: 'استرداد',
-};
 
 function fmt(n: number) {
   return Math.round(n).toLocaleString('en-EG');
@@ -61,38 +58,28 @@ function fmtK(n: number) {
   return fmt(n);
 }
 
-export function FinanceScreen({ tab, data }: { tab: Tab; data: Bundle }) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-
-  function run(action: () => Promise<unknown>, ok: string) {
-    startTransition(async () => {
-      try {
-        await action();
-        toast.success(ok);
-        router.refresh();
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'فشل');
-      }
-    });
-  }
-
+export function FinanceScreen({
+  tab,
+  data,
+  expenses,
+  recon,
+  close,
+  pnl,
+}: {
+  tab: Tab;
+  data: Bundle;
+  expenses: ExpenseRow[];
+  recon: ReconData | null;
+  close: MonthCloseData | null;
+  pnl: { points: PnlPoint[]; months: string[]; month: string } | null;
+}) {
   const href = (id: Tab) =>
     id === 'overview'
       ? pathsConfig.app.finance
       : `${pathsConfig.app.finance}?tab=${id}`;
 
-  const cards = [
-    ['GMV', data.totals.gmv, 'فلوس العملاء · مش إيراد', '#0B0F2E'],
-    ['رسوم السوق', data.totals.fee, 'عمولة المنصة على التجار', '#0A8FB8'],
-    ['مبيعات بياعين', data.totals.own, 'إيراد مباشر قبل التكلفة', '#7A00FF'],
-    ['الاشتراكات', data.totals.subs, 'تجار + بيّاعين', '#E07A00'],
-    ['عمولات البيّاعين', -data.totals.aff, 'مصروف تسويق', '#C21FB5'],
-    ['مستحقات التجار', data.totals.payables, 'التزام مش إيراد', '#585C78'],
-    ['المرتجعات', -data.totals.refunds, 'فلوس رجعت للعملاء', '#B3261E'],
-    ['التشغيل', -data.totals.opex, 'رواتب وتسويق ومخازن', '#585C78'],
-    ['صافي تقديري', data.totals.net, 'بعد كل التكاليف', '#0A6B37'],
-  ] as const;
+  const month = pnl?.month ?? '';
+  const netRevenue = pnl ? value(pnl.points, 'net_revenue', month) : 0;
 
   return (
     <div className="space-y-4">
@@ -102,10 +89,10 @@ export function FinanceScreen({ tab, data }: { tab: Tab; data: Bundle }) {
         searchPlaceholder="دور على تسوية أو معاملة..."
         stats={[
           {
-            label: 'صافي إيرادات المنصة',
-            value: fmtK(data.totals.netRev),
+            label: 'صافي إيراد الشهر',
+            value: pnl ? fmtK(netRevenue) : '—',
             icon: <Landmark className="size-3.5" />,
-            hint: 'EGP',
+            hint: month ? monthLabel(month) : undefined,
           },
           {
             label: 'تسويات مستحقة',
@@ -147,256 +134,87 @@ export function FinanceScreen({ tab, data }: { tab: Tab; data: Bundle }) {
       </div>
 
       {tab === 'overview' ? (
-        <>
-          <div className="by-note">
-            <b>مهم:</b> إجمالي مدفوعات العملاء (
-            <span className="num">{fmtK(data.totals.gmv)}</span>) مش إيراد
-            المنصة. صافي إيرادات المنصة{' '}
-            <b className="num">{fmtK(data.totals.netRev)}</b> بس.
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {cards.map(([label, value, hint, color]) => (
-              <div
-                key={label}
-                className="by-card"
-                style={{ borderTop: `3px solid ${color}` }}
+        pnl ? (
+          <div className="space-y-4">
+            <MonthPicker
+              months={pnl.months}
+              month={month}
+              href={(m) => `${pathsConfig.app.finance}?m=${m.slice(0, 7)}`}
+            />
+            <div className="by-note !my-0">
+              <b>مهم:</b> المبيعات المسلّمة (فلوس العملاء) مش إيراد. إيراد بياعين
+              هو مبيعات منتجاتها ورسوم السوق والخدمة والشحن والاشتراكات. كل رقم
+              محسوب من الدفتر، ولو دوستي عليه هتشوفي الطلبات اللي وراه.
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[12px]">
+              <Link
+                href={`${pathsConfig.app.finance}/report?m=${month.slice(0, 7)}`}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#7A00FF] px-3 py-1.5 font-bold text-white"
               >
-                <div className="text-muted-foreground text-[12px] font-semibold">
-                  {label}
-                </div>
-                <div
-                  className="mt-1 text-[22px] font-extrabold"
-                  data-numeric
-                  style={{ color }}
+                <Printer className="size-3.5" />
+                التقرير الشهري للطباعة
+              </Link>
+              <span className="text-muted-foreground font-semibold">
+                تصدير CSV:
+              </span>
+              {Object.entries(EXPORTS).map(([kind, label]) => (
+                <a
+                  key={kind}
+                  href={`${pathsConfig.app.finance}/export/${kind}?m=${month.slice(0, 7)}`}
+                  className="rounded-lg border border-[#E2E0EE] bg-white px-2.5 py-1.5 font-semibold hover:bg-[#F8F7FC]"
                 >
-                  {value < 0 ? '−' : ''}
-                  {fmtK(Math.abs(value))}
-                </div>
-                <div className="text-muted-foreground mt-1 text-[11.5px]">
-                  {hint}
-                </div>
-              </div>
-            ))}
-          </div>
-        </>
-      ) : null}
-
-      {tab === 'settle' ? (
-        <>
-          <div className="by-note">
-            التسوية = مبيعات مسلّمة − رسوم السوق − المرتجعات. بتفضل متاحة حتى لو
-            الاشتراك انتهى.
-          </div>
-          <div className="border-border overflow-hidden rounded-xl border">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-[#F8F7FC] hover:bg-[#F8F7FC]">
-                  <TableHead className="text-right font-bold">التسوية</TableHead>
-                  <TableHead className="text-right font-bold">التاجر</TableHead>
-                  <TableHead className="text-right font-bold">الفترة</TableHead>
-                  <TableHead className="text-right font-bold">المبيعات</TableHead>
-                  <TableHead className="text-right font-bold">الرسوم</TableHead>
-                  <TableHead className="text-right font-bold">الصافي</TableHead>
-                  <TableHead className="text-right font-bold">الحالة</TableHead>
-                  <TableHead className="text-right font-bold" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.settlements.map((s) => (
-                  <TableRow key={String(s.id)}>
-                    <TableCell data-numeric>
-                      <b>{String(s.code)}</b>
-                    </TableCell>
-                    <TableCell>{String(s.merchant_name)}</TableCell>
-                    <TableCell>{String(s.period_label)}</TableCell>
-                    <TableCell data-numeric>{fmt(s.gross_egp)}</TableCell>
-                    <TableCell data-numeric>−{fmt(s.fee_egp)}</TableCell>
-                    <TableCell className="font-bold" data-numeric>
-                      {fmt(s.net_egp)}
-                    </TableCell>
-                    <TableCell>
-                      <span
-                        className={`by-st ${s.status === 'paid' ? 'green' : 'amber'}`}
-                      >
-                        {s.status === 'paid' ? 'اتحوّل' : 'مستحق'}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      {s.status === 'due' ? (
-                        <Button
-                          size="sm"
-                          className="h-8 rounded-lg text-[12px] font-bold"
-                          disabled={pending}
-                          onClick={() =>
-                            run(
-                              () =>
-                                paySettlementAction({
-                                  settlementId: String(s.id),
-                                }),
-                              'اتحوّلت التسوية (تجريبي)',
-                            )
-                          }
-                        >
-                          حوّل
-                        </Button>
-                      ) : null}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </>
-      ) : null}
-
-      {tab === 'recon' ? (
-        <div className="border-border overflow-hidden rounded-xl border">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-[#F8F7FC] hover:bg-[#F8F7FC]">
-                <TableHead className="text-right font-bold">المصدر</TableHead>
-                <TableHead className="text-right font-bold">اليوم</TableHead>
-                <TableHead className="text-right font-bold">البوابة</TableHead>
-                <TableHead className="text-right font-bold">دفترنا</TableHead>
-                <TableHead className="text-right font-bold">الفرق</TableHead>
-                <TableHead className="text-right font-bold">الحالة</TableHead>
-                <TableHead className="text-right font-bold" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.recon.map((r) => (
-                <TableRow key={String(r.id)}>
-                  <TableCell className="font-semibold">
-                    {String(r.source)}
-                  </TableCell>
-                  <TableCell data-numeric>
-                    {new Date(String(r.recon_date)).toLocaleDateString('ar-EG')}
-                  </TableCell>
-                  <TableCell data-numeric>{fmt(r.gateway_egp)}</TableCell>
-                  <TableCell data-numeric>{fmt(r.ledger_egp)}</TableCell>
-                  <TableCell
-                    className={r.diff_egp ? 'font-bold text-[#B3261E]' : ''}
-                    data-numeric
-                  >
-                    {r.diff_egp
-                      ? `${r.diff_egp > 0 ? '+' : ''}${fmt(r.diff_egp)}`
-                      : '0'}
-                  </TableCell>
-                  <TableCell>
-                    <span
-                      className={`by-st ${r.status === 'matched' ? 'green' : 'red'}`}
-                    >
-                      {r.status === 'matched' ? 'متطابق' : 'فيه فرق'}
-                    </span>
-                    {r.note ? (
-                      <div className="text-muted-foreground mt-1 max-w-[220px] text-[11px]">
-                        {String(r.note)}
-                      </div>
-                    ) : null}
-                  </TableCell>
-                  <TableCell>
-                    {r.status === 'diff' ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-8 rounded-lg text-[12px] font-bold"
-                        disabled={pending}
-                        onClick={() =>
-                          run(
-                            () => matchReconAction({ reconId: String(r.id) }),
-                            'اتسجّلت التسوية في الدفتر',
-                          )
-                        }
-                      >
-                        اتسوّى
-                      </Button>
-                    ) : null}
-                  </TableCell>
-                </TableRow>
+                  {label}
+                </a>
               ))}
-            </TableBody>
-          </Table>
-        </div>
+            </div>
+            <PnlCards points={pnl.points} month={month} />
+            <div className="grid gap-4 xl:grid-cols-2">
+              <section className="space-y-2">
+                <h3 className="text-[14px] font-extrabold">
+                  الأرباح والخسائر · {monthLabel(month)}
+                </h3>
+                <PnlStatement points={pnl.points} month={month} />
+              </section>
+              <section className="space-y-2">
+                <h3 className="text-[14px] font-extrabold">
+                  مباشر ولا عن طريق بيّاع
+                </h3>
+                <ChannelSplit points={pnl.points} month={month} />
+              </section>
+            </div>
+          </div>
+        ) : null
       ) : null}
 
-      {tab === 'tx' ? (
-        <div className="border-border overflow-hidden rounded-xl border">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-[#F8F7FC] hover:bg-[#F8F7FC]">
-                <TableHead className="text-right font-bold">المعاملة</TableHead>
-                <TableHead className="text-right font-bold">التاريخ</TableHead>
-                <TableHead className="text-right font-bold">النوع</TableHead>
-                <TableHead className="text-right font-bold">المرجع</TableHead>
-                <TableHead className="text-right font-bold">الطرف</TableHead>
-                <TableHead className="text-right font-bold">المبلغ</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.ledger.map((l) => (
-                <TableRow key={String(l.id)}>
-                  <TableCell data-numeric>{String(l.tx_code)}</TableCell>
-                  <TableCell data-numeric>
-                    {new Date(String(l.tx_date)).toLocaleDateString('ar-EG')}
-                  </TableCell>
-                  <TableCell>
-                    <span className="by-st blue">
-                      <BadgePercent className="size-3" />
-                      {TX_AR[String(l.tx_type)] ?? String(l.tx_type)}
-                    </span>
-                  </TableCell>
-                  <TableCell data-numeric>{String(l.ref_code ?? '—')}</TableCell>
-                  <TableCell>{String(l.party ?? '—')}</TableCell>
-                  <TableCell className="font-semibold" data-numeric>
-                    {fmt(l.amount_egp)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+      {tab === 'settle' ? <SettleTab data={data} /> : null}
+
+      {tab === 'recon' && recon ? (
+        <ReconTab recon={recon} canEdit={data.permissions.canEdit} />
       ) : null}
 
-      {tab === 'profit' ? (
-        <div className="border-border overflow-x-auto rounded-xl border">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-[#F8F7FC] hover:bg-[#F8F7FC]">
-                <TableHead className="text-right font-bold">البند</TableHead>
-                {data.months.map((m) => (
-                  <TableHead
-                    key={String(m.id)}
-                    className="text-right font-bold"
-                  >
-                    {String(m.label_ar)}
-                  </TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(
-                [
-                  ['GMV', 'gmv'],
-                  ['مبيعات بياعين', 'own_sales'],
-                  ['رسوم السوق', 'marketplace_fee'],
-                  ['اشتراكات تجار', 'sub_merchant'],
-                  ['اشتراكات بيّاعين', 'sub_affiliate'],
-                  ['صافي إيرادات', 'net_revenue'],
-                  ['مجمل ربح', 'gross_profit'],
-                  ['صافي تقديري', 'net_profit'],
-                ] as const
-              ).map(([label, key]) => (
-                <TableRow key={key}>
-                  <TableCell className="font-semibold">{label}</TableCell>
-                  {data.months.map((m) => (
-                    <TableCell key={String(m.id)} data-numeric>
-                      {fmtK(Number(m[key]))}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+      {tab === 'tx' ? <LedgerTab data={data} /> : null}
+
+      {tab === 'expenses' ? (
+        <ExpensesTab expenses={expenses} canEdit={data.permissions.canEdit} />
+      ) : null}
+
+      {tab === 'close' && close && pnl ? (
+        <CloseTab
+          data={close}
+          months={pnl.months.slice(0, -1)}
+          canEdit={data.permissions.canEdit}
+          canReopen={data.permissions.canReopen}
+        />
+      ) : null}
+
+      {tab === 'profit' && pnl ? (
+        <div className="space-y-2">
+          <p className="by-note !my-0">
+            آخر {pnl.months.length} شهور من الدفتر. الشهر بيتحسب بيوم القيد:
+            الطلب بيتحسب في الشهر اللي اتسلّم فيه، والمرتجع في الشهر اللي وصل
+            فيه.
+          </p>
+          <PnlTable points={pnl.points} months={pnl.months} />
         </div>
       ) : null}
     </div>

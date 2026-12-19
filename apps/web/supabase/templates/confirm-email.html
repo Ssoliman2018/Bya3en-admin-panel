@@ -1,293 +1,140 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <!doctype html>
-<html dir="ltr" lang="en">
+<!--
+  Bayya3een | بياعين — signup confirmation email.
+  The same file is pasted into the hosted project: Supabase dashboard →
+  Authentication → Emails → Confirm signup.
+  {{ .ConfirmationURL }} confirms the email, then sends the person back to the
+  app they signed up from (vendor panel, admin panel).
+  {{ .Token }} is the 6-digit code the customer app asks for instead of the link.
+-->
+<html lang="ar" dir="rtl">
   <head>
-    <meta content="text/html; charset=UTF-8" http-equiv="Content-Type" />
-    <meta name="x-apple-disable-message-reformatting" />
-    <style>
-      body {
-        background-color: #fff;
-        margin: auto;
-        font-family: sans-serif;
-        color: #484848;
-      }
-    </style>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>أكّد بريدك في بياعين</title>
   </head>
-  <div
+  <body
     style="
-      display: none;
-      overflow: hidden;
-      line-height: 1px;
-      opacity: 0;
-      max-height: 0;
-      max-width: 0;
+      margin: 0;
+      padding: 0;
+      background: #f4f2fa;
+      font-family: Tahoma, Arial, sans-serif;
     "
   >
-    Confirm your email - Makerkit
-    <div>
-       ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿
-    </div>
-  </div>
-  <body>
     <table
-      align="center"
+      role="presentation"
       width="100%"
-      border="0"
       cellpadding="0"
       cellspacing="0"
-      role="presentation"
-      style="
-        max-width: 37.5em;
-        background-color: #fff;
-        margin: auto;
-        font-family: sans-serif;
-        color: #484848;
-      "
+      style="background: #f4f2fa; padding: 32px 12px"
     >
-      <tbody>
-        <tr style="width: 100%">
-          <td>
-            <table
-              align="center"
-              width="100%"
-              class="undefined"
-              border="0"
-              cellpadding="0"
-              cellspacing="0"
-              role="presentation"
-              style="
-                max-width: 535px;
-                background-color: #fff;
-                margin: auto;
-                margin-top: 36px;
-                margin-bottom: 36px;
-                margin-left: auto;
-                margin-right: auto;
-                padding-left: 1rem;
-                padding-right: 1rem;
-              "
-            >
-              <tbody>
-                <tr style="width: 100%">
-                  <td>
-                    <table
-                      align="center"
-                      width="100%"
-                      border="0"
-                      cellpadding="0"
-                      cellspacing="0"
-                      role="presentation"
-                      style="max-width: 37.5em"
-                    >
-                      <tbody>
-                        <tr style="width: 100%">
-                          <td>
-                            <h1
-                              style="
-                                margin-left: 0px;
-                                margin-right: 0px;
-                                padding: 0px;
-                                font-family:
-                                  ui-sans-serif,
-                                  system-ui,
-                                  -apple-system,
-                                  BlinkMacSystemFont,
-                                  'Segoe UI',
-                                  Roboto,
-                                  'Helvetica Neue',
-                                  Arial,
-                                  'Noto Sans',
-                                  sans-serif,
-                                  'Apple Color Emoji',
-                                  'Segoe UI Emoji',
-                                  'Segoe UI Symbol',
-                                  'Noto Color Emoji';
-                                font-size: 20px;
-                                font-weight: 400;
-                                letter-spacing: -0.025em;
-                                color: rgb(0, 0, 0);
-                              "
-                            >
-                              Confirm your email to get started
-                            </h1>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                    <table
-                      align="center"
-                      width="100%"
-                      class="undefined"
-                      border="0"
-                      cellpadding="0"
-                      cellspacing="0"
-                      role="presentation"
-                      style="
-                        max-width: 37.5em;
-                        border-radius: 0.75rem;
-                        margin-top: 8px;
-                        margin-bottom: 8px;
-                        padding-left: 24px;
-                        padding-right: 24px;
-                        padding-top: 12px;
-                        padding-bottom: 12px;
-                        margin-left: auto;
-                        margin-right: auto;
-                        border-width: 1px;
-                        border-style: solid;
-                        border-color: rgb(238, 238, 238);
-                      "
-                    >
-                      <tbody>
-                        <tr style="width: 100%">
-                          <td>
-                            <p
-                              style="
-                                font-size: 14px;
-                                line-height: 24px;
-                                margin: 16px 0;
-                                color: rgb(0, 0, 0);
-                              "
-                            >
-                              You&#x27;re almost there! To complete your
-                              registration, please click the button below.
-                            </p>
-                            <table
-                              align="center"
-                              width="100%"
-                              border="0"
-                              cellpadding="0"
-                              cellspacing="0"
-                              role="presentation"
-                              style="
-                                text-align: center;
-                                margin-top: 32px;
-                                margin-bottom: 32px;
-                              "
-                            >
-                              <tbody>
-                                <tr>
-                                  <td>
-                                    <a
-                                      href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email&amp;callback={{ .RedirectTo }}"
-                                      style="
-                                        line-height: 100%;
-                                        text-decoration: none;
-                                        display: inline-block;
-                                        max-width: 100%;
-                                        width: 100%;
-                                        background-color: rgb(0, 0, 0);
-                                        border-radius: 0.25rem;
-                                        color: rgb(255, 255, 255);
-                                        font-size: 14px;
-                                        font-weight: 600;
-                                        text-decoration-line: none;
-                                        text-align: center;
-                                        padding-top: 0.75rem;
-                                        padding-bottom: 0.75rem;
-                                        padding: 12px 0px 12px 0px;
-                                      "
-                                      target="_blank"
-                                      ><span
-                                        ><!--[if mso
-                                          ]><i
-                                            style="
-                                              letter-spacing: 0px;
-                                              mso-font-width: -100%;
-                                              mso-text-raise: 18;
-                                            "
-                                            hidden
-                                            >&nbsp;</i
-                                          ><!
-                                        [endif]--></span
-                                      ><span
-                                        style="
-                                          max-width: 100%;
-                                          display: inline-block;
-                                          line-height: 120%;
-                                          mso-padding-alt: 0px;
-                                          mso-text-raise: 9px;
-                                        "
-                                        >Login to
-                                        <!-- -->Makerkit</span
-                                      ><span
-                                        ><!--[if mso
-                                          ]><i
-                                            style="
-                                              letter-spacing: 0px;
-                                              mso-font-width: -100%;
-                                            "
-                                            hidden
-                                            >&nbsp;</i
-                                          ><!
-                                        [endif]--></span
-                                      ></a
-                                    >
-                                  </td>
-                                </tr>
-                              </tbody>
-                            </table>
-                            <p
-                              style="
-                                font-size: 14px;
-                                line-height: 24px;
-                                margin: 16px 0;
-                                color: rgb(0, 0, 0);
-                              "
-                            >
-                              or copy and paste this URL into your browser:<!-- -->
-                              <a
-                                href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email&amp;callback={{ .RedirectTo }}"
-                                style="
-                                  color: rgb(37, 99, 235);
-                                  text-decoration: none;
-                                  text-decoration-line: none;
-                                "
-                                target="_blank"
-                                >{{ .SiteURL }}/auth/confirm?token_hash={{
-                                .TokenHash }}&amp;type=email&amp;callback={{
-                                .RedirectTo }}</a
-                              >
-                            </p>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                    <table
-                      align="center"
-                      width="100%"
-                      border="0"
-                      cellpadding="0"
-                      cellspacing="0"
-                      role="presentation"
-                      style="max-width: 37.5em"
-                    >
-                      <tbody>
-                        <tr style="width: 100%">
-                          <td>
-                            <p
-                              style="
-                                font-size: 12px;
-                                line-height: 24px;
-                                margin: 16px 0;
-                                color: rgb(209, 213, 219);
-                                padding-left: 1rem;
-                                padding-right: 1rem;
-                              "
-                            >
-                              Makerkit
-                            </p>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </td>
-        </tr>
-      </tbody>
+      <tr>
+        <td align="center">
+          <table
+            role="presentation"
+            width="100%"
+            cellpadding="0"
+            cellspacing="0"
+            style="
+              max-width: 480px;
+              background: #ffffff;
+              border-radius: 16px;
+              overflow: hidden;
+            "
+          >
+            <tr>
+              <td
+                style="
+                  background: #2a1458;
+                  padding: 22px 28px;
+                  color: #ffffff;
+                  font-size: 22px;
+                  font-weight: bold;
+                  text-align: right;
+                "
+              >
+                بياعين
+              </td>
+            </tr>
+            <tr>
+              <td
+                style="
+                  padding: 28px;
+                  color: #1d1530;
+                  font-size: 15px;
+                  line-height: 1.9;
+                  text-align: right;
+                "
+              >
+                <p style="margin: 0 0 12px; font-size: 18px; font-weight: bold">
+                  أهلاً بيك في بياعين
+                </p>
+                <p style="margin: 0 0 20px">
+                  عشان نتأكد إن البريد ده بتاعك، دوس على الزرار. بعدها ارجع
+                  للصفحة اللي كنت بتسجّل منها وكمّل.
+                </p>
+                <p style="margin: 0 0 24px; text-align: center">
+                  <a
+                    href="{{ .ConfirmationURL }}"
+                    style="
+                      display: inline-block;
+                      background: #6b3fd6;
+                      color: #ffffff;
+                      text-decoration: none;
+                      font-weight: bold;
+                      padding: 12px 28px;
+                      border-radius: 10px;
+                    "
+                    >أكّد بريدي</a
+                  >
+                </p>
+                <p
+                  style="
+                    margin: 0 0 6px;
+                    text-align: center;
+                    color: #6b6480;
+                    font-size: 13px;
+                  "
+                >
+                  بتسجّل من تطبيق الموبايل؟ اكتب الكود ده في التطبيق:
+                </p>
+                <p
+                  dir="ltr"
+                  style="
+                    margin: 0 0 24px;
+                    text-align: center;
+                    font-size: 28px;
+                    font-weight: bold;
+                    letter-spacing: 6px;
+                    color: #1d1530;
+                  "
+                >
+                  {{ .Token }}
+                </p>
+                <p style="margin: 0 0 8px; color: #6b6480; font-size: 13px">
+                  لو الزرار مش شغال، انسخ اللينك ده وافتحه في المتصفح:
+                </p>
+                <p
+                  dir="ltr"
+                  style="
+                    margin: 0 0 20px;
+                    font-size: 12px;
+                    word-break: break-all;
+                    text-align: left;
+                  "
+                >
+                  <a href="{{ .ConfirmationURL }}" style="color: #6b3fd6"
+                    >{{ .ConfirmationURL }}</a
+                  >
+                </p>
+                <p style="margin: 0; color: #6b6480; font-size: 13px">
+                  لو إنت ما سجّلتش في بياعين، تجاهل الرسالة دي ومش هيحصل حاجة.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
     </table>
   </body>
 </html>

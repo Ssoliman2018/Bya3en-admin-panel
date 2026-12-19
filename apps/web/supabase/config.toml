@@ -48,6 +48,7 @@ additional_redirect_urls = [
   "http://localhost:3000/auth/callback",
   "http://localhost:3000/update-password",
   "http://localhost:3001/**",
+  "http://localhost:3013/**",
   "https://bya3en-admin-panel.vercel.app/",
   "https://bya3en-admin-panel.vercel.app/**",
   "https://bya3en-vendor-panel.vercel.app/",
@@ -66,9 +67,10 @@ enable_signup = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
-# Disabled for Phase 1 merchant email/password signup — Supabase's built-in
-# mailer rate-limits confirmation emails and blocks onboarding.
-enable_confirmations = false
+# On for everyone (merchants now, customers in phase 1). The hosted project
+# needs a custom SMTP sender first: Supabase's built-in mailer only sends a
+# few emails an hour.
+enable_confirmations = true
 
 # Use an external OAuth provider. The full list of providers are: `apple`, `azure`, `bitbucket`,
 # `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin`, `notion`, `twitch`,
@@ -88,7 +90,7 @@ subject = "You are invited to Makerkit"
 content_path = "./supabase/templates/invite-user.html"
 
 [auth.email.template.confirmation]
-subject = "Confirm your email"
+subject = "أكّد بريدك في بياعين"
 content_path = "./supabase/templates/confirm-email.html"
 
 [auth.email.template.recovery]

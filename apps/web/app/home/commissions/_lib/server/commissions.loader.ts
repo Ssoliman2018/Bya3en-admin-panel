@@ -15,6 +15,17 @@ export type CategoryRate = {
   rate_pct: number;
 };
 
+/** Per-category discount limits and how a merchant's discount is split. */
+export type CategoryDiscount = {
+  category_id: string;
+  name_ar: string;
+  discount_min_pct: number;
+  discount_max_pct: number;
+  link_customer_pct: number;
+  link_platform_pct: number;
+  direct_customer_pct: number;
+};
+
 export type CommissionProduct = {
   id: string;
   name_ar: string;
@@ -84,7 +95,12 @@ export async function loadCommissionBundle() {
   ] = await Promise.all([
     client.from('commission_settings' as never).select('*').eq('id', 'default').maybeSingle(),
     client.from('category_commission_rates' as never).select('category_id, rate_pct'),
-    client.from('categories').select('id, name_ar').order('sort_order'),
+    client
+      .from('categories')
+      .select(
+        'id, name_ar, discount_min_pct, discount_max_pct, link_customer_pct, link_platform_pct, direct_customer_pct',
+      )
+      .order('sort_order'),
     client
       .from('products')
       .select(
@@ -144,9 +160,21 @@ export async function loadCommissionBundle() {
     ),
   );
 
-  const categories =
-    (categoriesRes.data as unknown as Array<{ id: string; name_ar: string }>) ??
-    [];
+  const categoryRows =
+    (categoriesRes.data as unknown as Array<Record<string, unknown>>) ?? [];
+  const categories = categoryRows.map((c) => ({
+    id: String(c.id),
+    name_ar: String(c.name_ar),
+  }));
+  const categoryDiscounts: CategoryDiscount[] = categoryRows.map((c) => ({
+    category_id: String(c.id),
+    name_ar: String(c.name_ar),
+    discount_min_pct: Number(c.discount_min_pct),
+    discount_max_pct: Number(c.discount_max_pct),
+    link_customer_pct: Number(c.link_customer_pct),
+    link_platform_pct: Number(c.link_platform_pct),
+    direct_customer_pct: Number(c.direct_customer_pct),
+  }));
 
   const categoryRates: CategoryRate[] = categories.map((c) => ({
     category_id: c.id,
@@ -233,6 +261,7 @@ export async function loadCommissionBundle() {
   return {
     settings,
     categoryRates,
+    categoryDiscounts,
     categories,
     products,
     merchants,

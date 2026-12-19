@@ -23,6 +23,7 @@ import {
   updateBayya3eenProductAction,
 } from '../_lib/server/products.actions';
 import type { CatalogProduct } from '../_lib/server/products.loader';
+import { readShippingFields, ShippingFields } from './shipping-fields';
 
 type Category = { id: string; name_ar: string };
 
@@ -112,6 +113,7 @@ export function ProductFormDrawer({
                   stock: Number(formData.get('stock') ?? 0),
                   commissionRate: Number(formData.get('commissionRate') ?? 0),
                   descriptionAr: undefined,
+                  ...readShippingFields(formData),
                   status: 'live' as const,
                 };
 
@@ -302,6 +304,14 @@ export function ProductFormDrawer({
                 </div>
               </div>
             </div>
+
+            <ShippingFields
+              product={product}
+              required={
+                !product ||
+                (product.status !== 'draft' && product.status !== 'hidden')
+              }
+            />
 
             <div className="by-note">
               منتج مملوك لبياعين: المنصة بتحدد السعر وبتشيل المخزون.

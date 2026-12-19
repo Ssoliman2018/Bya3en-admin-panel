@@ -11,6 +11,7 @@ export type AffiliateFilter =
   | 'all'
   | 'pending'
   | 'flagged'
+  | 'review'
   | 'suspended'
   | 'wd';
 
@@ -35,7 +36,7 @@ export const TIER_AR: Record<string, string> = {
 };
 
 export const WITHDRAWAL_METHOD_AR: Record<string, string> = {
-  vf: 'فودافون كاش',
+  vf: 'محفظة موبايل',
   ip: 'إنستاباي',
   bank: 'تحويل بنكي',
 };
@@ -43,7 +44,7 @@ export const WITHDRAWAL_METHOD_AR: Record<string, string> = {
 export const WITHDRAWAL_STATUS_AR: Record<string, string> = {
   pending: 'مستني موافقة',
   withdrawn: 'اتحوّل',
-  cancelled: 'اترفض',
+  cancelled: 'اترفض أو اتلغى',
 };
 
 export const WITHDRAWAL_STATUS_TONE: Record<string, string> = {

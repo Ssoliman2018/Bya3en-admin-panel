@@ -2,6 +2,8 @@
 
 import { useTransition } from 'react';
 
+import Link from 'next/link';
+
 import { Button } from '@kit/ui/button';
 import {
   Drawer,
@@ -14,6 +16,8 @@ import {
 } from '@kit/ui/drawer';
 import { toast } from '@kit/ui/sonner';
 import { Check, Flag, Pause, X } from 'lucide-react';
+
+import pathsConfig from '~/config/paths.config';
 
 import { updateAffiliateStatusAction } from '../_lib/server/affiliates.actions';
 import type { AffiliateRow } from '../_lib/server/affiliates.loader';
@@ -43,9 +47,9 @@ export function AffiliateDetailDrawer({
   if (!affiliate) return null;
 
   const conversion =
-    affiliate.clicks_30d > 0
-      ? ((affiliate.orders_count / affiliate.clicks_30d) * 100).toFixed(1)
-      : '0';
+    affiliate.conversion_pct == null
+      ? '0'
+      : affiliate.conversion_pct.toFixed(1);
 
   function setStatus(
     status: 'pending' | 'active' | 'suspended' | 'rejected',
@@ -107,10 +111,37 @@ export function AffiliateDetailDrawer({
             <span className="by-st violet">
               {TIER_AR[affiliate.membership_tier] ?? affiliate.membership_tier}
             </span>
-            {affiliate.is_live_demo ? (
+            {affiliate.has_account ? (
+              <span className="by-st green">مسجّل بحساب في التطبيق</span>
+            ) : affiliate.is_live_demo ? (
               <span className="by-st green">متصل بالتطبيق</span>
-            ) : null}
+            ) : (
+              <span className="by-st amber">بيانات تجريبية · من غير حساب</span>
+            )}
           </div>
+
+          <div className="bg-muted/40 rounded-xl px-3 py-2 text-[12.5px]">
+            <span className="text-muted-foreground">استلام العمولات: </span>
+            {affiliate.payout_account ? (
+              <b>
+                {affiliate.payout_method === 'vf' ? 'محفظة موبايل' : 'إنستاباي'}{' '}
+                <bdi className="num" dir="ltr">
+                  {affiliate.payout_account}
+                </bdi>
+              </b>
+            ) : (
+              <span className="text-muted-foreground">لسه مفيش حساب استلام</span>
+            )}
+          </div>
+
+          {affiliate.held_orders > 0 ? (
+            <Link
+              href={`${pathsConfig.app.affiliates}?tab=review`}
+              className="block rounded-xl border border-[#F3A9A3] bg-white px-3 py-2 text-[12.5px] font-bold text-[#B3261E] hover:bg-[#FDE7E5]"
+            >
+              {affiliate.held_orders} طلب مشبوه مستني مراجعتك ←
+            </Link>
+          ) : null}
 
           {affiliate.flags.length > 0 ? (
             <div>
@@ -173,7 +204,7 @@ export function AffiliateDetailDrawer({
             </div>
             <div>
               <dt className="text-muted-foreground text-xs font-semibold">
-                إجمالي الأرباح
+                {affiliate.has_account ? 'أرباح طلبات اتسلّمت' : 'إجمالي الأرباح'}
               </dt>
               <dd className="mt-1 font-semibold" data-numeric>
                 {fmt(affiliate.earnings_egp)} EGP
@@ -181,12 +212,22 @@ export function AffiliateDetailDrawer({
             </div>
             <div>
               <dt className="text-muted-foreground text-xs font-semibold">
-                معلّق
+                {affiliate.has_account ? 'طلبات لسه ما اتسلّمتش' : 'معلّق'}
               </dt>
               <dd className="mt-1 font-semibold" data-numeric>
                 {fmt(affiliate.pending_egp)} EGP
               </dd>
             </div>
+            {affiliate.balance_egp != null ? (
+              <div>
+                <dt className="text-muted-foreground text-xs font-semibold">
+                  متاح للسحب دلوقتي
+                </dt>
+                <dd className="mt-1 font-semibold" data-numeric>
+                  {fmt(affiliate.balance_egp)} EGP
+                </dd>
+              </div>
+            ) : null}
           </dl>
 
           <p className="rounded-xl border border-[#E2E0EE] bg-[#F8F7FC] px-3 py-2 text-[12.5px] leading-6">

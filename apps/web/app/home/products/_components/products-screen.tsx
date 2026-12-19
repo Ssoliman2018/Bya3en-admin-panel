@@ -309,9 +309,9 @@ export function ProductsScreen({
                   </td>
                   <td className="n">
                     {fmt(Number(product.price_egp))}
-                    {product.seller_price_egp != null ? (
+                    {product.discount_pct != null ? (
                       <div className="text-muted-foreground text-xs">
-                        بيّاع {fmt(Number(product.seller_price_egp))}
+                        خصم التاجر {Number(product.discount_pct)}%
                       </div>
                     ) : null}
                   </td>
@@ -436,9 +436,9 @@ export function ProductsScreen({
                         ? `${Number(product.commission_rate)}%`
                         : '—'}
                       {product.owner_type === 'merchant' &&
-                      product.seller_price_egp != null ? (
+                      product.discount_pct != null ? (
                         <div className="text-muted-foreground text-xs">
-                          من فرق السعر
+                          من خصم التاجر
                         </div>
                       ) : null}
                     </td>
